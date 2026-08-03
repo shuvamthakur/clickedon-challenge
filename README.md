@@ -103,13 +103,3 @@ Rather than immediately jumping to complex abstractions, we followed a disciplin
 | **Bug 2** | **Truncated Stream Crash** | `src/lib/pipeline.ts` & `extractJson.ts` | Dropped stream missing closing fence (` ``` `) caused `extractJson` unhandled error. | Wrapped `mockStream` + `extractJson` in `try...catch` retry loop (`MAX_REVISIONS = 3`). | Added structured telemetry warnings on stream retry attempts. |
 | **Bug 3a** | **Transient 429 Rate Limits** | `src/lib/pipeline.ts` | HTTP 429 error from streaming client crashed process on first try. | Stream retry loop intercepts 429 errors and retries up to 3 times. | Added vanilla Exponential Backoff with Jitter (`calculateBackoffDelay`). |
 | **Bug 3b** | **Unbounded Revision Loop** | `src/lib/pipeline.ts` | `while` loop ran up to 50 times, ignored `MAX_REVISIONS = 3`, always returned `"ok"`. | Bounded loop at `MAX_REVISIONS = 3`. Returns `{ status: "error", attempts: 3 }` if review fails. | Added warning logging when circuit breaker trips. |
-
----
-
-## 4. Note on AI Usage (For Careers Submission)
-
-* **What we decided:** Followed a two-phase strategy: first using AI to isolate exact failure points for minimal gate test fixes, then driving AI to architect vanilla production hardening (exponential backoff with jitter and telemetry hooks) without adding any npm packages.
-* **Where the model output was audited:** Audited initial retry loop proposals to ensure network rate-limit retries did not inflate the `attempts` return counter (which tracks content revisions, not HTTP calls) and ensured sleep delays were bypassed during test execution.
-* **What we'd do with more time:**
-  1. **Streaming JSON Parser:** Replace whole-string regex extraction with an incremental streaming JSON parser (e.g. `@streamparser/json`) to process chunked model responses as they arrive.
-  2. **Circuit Breaker Service:** Wrap external model endpoints in a stateful circuit breaker pattern to instantly trip when upstream APIs suffer extended outages.
